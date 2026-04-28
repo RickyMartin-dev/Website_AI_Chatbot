@@ -1,39 +1,62 @@
 import logging
+import os
+import json
+import contextvars
+from logging.handlers import RotatingFileHandler
+
+_FORMAT = "%(asctime)s [%(levelname)s] %(name)s [%(request_id)s]: %(message)s"
+
+request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
+
+
+class RequestIdFilter(logging.Filter):
+    def filter(self, record):
+        record.request_id = request_id_var.get()
+        return True
+
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record):
+        d = {
+            "timestamp": self.formatTime(record),
+            "level": record.levelname,
+            "logger": record.name,
+            "request_id": record.request_id,
+            "message": record.getMessage(),
+        }
+        if record.exc_info:
+            d["exception"] = self.formatException(record.exc_info)
+        return json.dumps(d)
+
 
 def configure_logging():
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    )
+    root = logging.getLogger()
+    if root.handlers:
+        return
 
-# import logging
-# import boto3 
-# from logging.handlers import RotatingFileHandler
-# from datetime import datetime
-# import os
-# from config import S3_BUCKET
+    root.setLevel(logging.INFO)
+    rid_filter = RequestIdFilter()
 
-# class S3LogHandler(logging.Handler):
-#     def emit(self, record):
-#         log_entry = self.format(record)
-#         s3 = boto3.client("s3")
-#         bucket = S3_BUCKET
-#         log_file = f"logs/{datetime.utcnow().isoformat()}.log"
-#         s3.put_object(Bucket=bucket, Key=log_file, Body=log_entry.encode())
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
+        stream_handler = logging.StreamHandler()
+        stream_handler.setFormatter(JsonFormatter())
+        stream_handler.addFilter(rid_filter)
+        root.addHandler(stream_handler)
+    else:
+        formatter = logging.Formatter(_FORMAT)
 
-# def configure_logging():
-#     logger = logging.getLogger("chatbot")
-#     logger.setLevel(logging.INFO)
+        stream_handler = logging.StreamHandler()
+        stream_handler.setFormatter(formatter)
+        stream_handler.addFilter(rid_filter)
+        root.addHandler(stream_handler)
 
-#     formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+        file_handler = RotatingFileHandler(
+            "chatbot.log", maxBytes=1_000_000, backupCount=5
+        )
+        file_handler.setFormatter(formatter)
+        file_handler.addFilter(rid_filter)
+        root.addHandler(file_handler)
 
-#     # Local file logging
-#     file_handler = RotatingFileHandler("chatbot.log", maxBytes=10**6, backupCount=5)
-#     file_handler.setFormatter(formatter)
-#     logger.addHandler(file_handler)
 
-#     # S3 logging
-#     if os.getenv("S3_BUCKET_NAME"):
-#         s3_handler = S3LogHandler()
-#         s3_handler.setFormatter(formatter)
-#         logger.addHandler(s3_handler)
+def get_logger(name: str) -> logging.Logger:
+    return logging.getLogger(name)

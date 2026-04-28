@@ -15,6 +15,7 @@ env:
   LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
   LANGSMITH_PROJECT: ${{ secrets.LANGSMITH_PROJECT }}
   ALLOWED_ORIGINS: ${{ secrets.ALLOWED_ORIGINS }}
+  BEDROCK_MODEL_ID: ${{ secrets.BEDROCK_MODEL_ID }}
 
 jobs:
   deploy:

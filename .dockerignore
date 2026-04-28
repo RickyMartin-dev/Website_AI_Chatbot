@@ -1,0 +1,14 @@
+.env
+.git
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+tests/
+Notebooks/
+.github/
+scripts/
+*.md
+.venv
+venv/
+chatbot.log

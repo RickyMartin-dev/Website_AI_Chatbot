@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request, Header, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from mangum import Mangum
+import slowapi
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
@@ -41,13 +42,14 @@ class ChatInput(BaseModel):
 # Dependency for API Key auth
 def verify_api_key(x_api_key: str = Header(...)):
     if x_api_key != API_KEY:
-        # print(x_api_key, type(x_api_key), API_KEY, type(API_KEY))
+        print(x_api_key, type(x_api_key), API_KEY, type(API_KEY))
+
         raise HTTPException(status_code=403, detail="Invalid API Key")
     return x_api_key
 
 # POST /chat
 @app.post("/chat")
-@limiter.limit("5/minute")  # LIMIT: 10 requests per minute per IP
+@limiter.limit("5/minute")  # LIMIT: 5 requests per minute per IP
 async def chat_endpoint(
     payload: ChatInput,
     request: Request,
